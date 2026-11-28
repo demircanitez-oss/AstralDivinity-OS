@@ -1,0 +1,37 @@
+name: Build Astral Divinity OS ISO
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    container:
+      image: archlinux:latest
+      options: --privileged
+    steps:
+      - name: Prepare container
+        run: |
+          pacman -Sy --noconfirm archlinux-keyring
+          pacman -Su --noconfirm --needed git base-devel
+      - uses: actions/checkout@v4
+      - name: Build ISO
+        run: |
+          if [ ! -f build.sh ]; then
+            pacman -S --noconfirm --needed unzip
+            Z=$(ls *.zip | head -n1)
+            [ -n "$Z" ] || { echo "No build.sh or .zip found"; exit 1; }
+            unzip -q -o "$Z" -d src
+            D=$(dirname "$(find src -name build.sh | head -n1)")
+            cp -a "$D"/. .
+          fi
+          bash ./build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: astral-divinity-os-iso
+          path: out/*.iso
+          if-no-files-found: error
+          retention-days: 7
